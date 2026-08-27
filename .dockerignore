@@ -1,0 +1,36 @@
+# Build context excludes: keep the image small & builds reproducible.
+.git
+.gitignore
+.dockerignore
+
+# Local state / secrets (must NOT be baked into the image)
+.env
+config/config.yaml
+data/
+logs/
+storage/
+
+# Python caches / virtualenvs
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# SQLite artifacts
+*.db
+*.db-wal
+*.db-shm
+
+# Editor / OS junk
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Docs & tests are not needed at runtime
+tests/
+*.md

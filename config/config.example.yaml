@@ -1,0 +1,62 @@
+# hf2dir configuration that is not secret.
+#
+# Secrets (HF token, proxy credentials, JWT secret) live in .env instead.
+
+# Which lifecycle events would trigger a notification.
+#
+# No notification channel ships with the project: every event is already written
+# to the task's log and shown in the UI, and any real destination (chat webhook,
+# SMTP, pager) is site-specific. Implement app.ports.notifier.Notifier and add it
+# in Container.build_notifier to route them somewhere; these switches then decide
+# which events reach it.
+notifications:
+  on_queued: false
+  on_started: false
+  on_stalled: true
+  on_retrying: true
+  on_verify_failed: true
+  on_completed: true
+  on_failed: true
+  on_watch_found: true
+
+# Release watcher: poll a whitelist of hub owners and queue their new models.
+#
+# Detection uses lastModified, not createdAt: owners often create the repo weeks
+# before the launch and only push the weights on release day, so the publish
+# event surfaces as a modification. start_at therefore doubles as the baseline --
+# anything not touched since then is treated as back catalogue and ignored.
+#
+# These are only the initial defaults: admins can edit every field from the web
+# UI at runtime, and the stored override then wins over this file.
+watch:
+  enabled: false
+  # Local time (see TZ). Also the baseline: only repos modified after this.
+  start_at: "2026-01-01 00:00"
+  interval_hours: 2
+  # Hub owners (the part before the "/" in a repo id) to watch.
+  owners:
+    - moonshotai
+  # false = only record the release, never download it.
+  auto_download: true
+  # Hard caps so an unattended round can never run away.
+  max_new_per_round: 3
+  scan_limit: 50
+  # Below this the weights are not pushed yet (README/config only) -> retry later.
+  min_bytes: 104857600
+  # Above this the download still runs; the report just flags the size. 2 TiB.
+  warn_bytes: 2199023255552
+  # Skip repos touched within this many minutes: the upload may still be running.
+  quiet_minutes: 30
+  # Repo-name globs, case-insensitive, matched after the owner prefix. Empty
+  # include_patterns means "everything".
+  include_patterns: []
+  exclude_patterns:
+    - "*-GGUF"
+    - "*-AWQ"
+    - "*-GPTQ"
+    - "*-MLX*"
+    - "*-4bit"
+    - "*-8bit"
+  # Usernames associated with an automatic find; the first one becomes the
+  # created_by of the queued task.
+  notify_users: []

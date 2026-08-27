@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>hf2dir · batch downloads from Hugging Face</title>
+  <link rel="stylesheet" href="/static/style.css?v=1" />
+</head>
+<body>
+  <header class="appbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="14" cy="11" r="4" fill="currentColor" />
+        <circle cx="24" cy="8" r="4" fill="currentColor" />
+        <circle cx="33" cy="14" r="4" fill="currentColor" />
+        <circle cx="9" cy="22" r="3.4" fill="currentColor" />
+        <path d="M15 23c1-6 12-6 13 1 4 5 0 13-6 12-7 2-11-6-7-13z" fill="currentColor" />
+      </svg>
+      <span class="brand-name">hf<b>2dir</b></span>
+    </div>
+    <div class="topbar">
+      <span id="whoami" class="whoami hidden"></span>
+      <span id="health" class="health">·</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <a class="tab" href="#/submit" data-page="submit">Submit</a>
+    <a class="tab active" href="#/tasks" data-page="tasks">Tasks</a>
+    <a class="tab" href="#/watch" data-page="watch">Release watcher</a>
+  </nav>
+
+  <section class="page-intro hidden" id="intro-submit">
+    <h1>Hugging Face &rarr; your storage</h1>
+    <p>Paste Hugging Face repository URLs to pull models and datasets into the
+      configured storage root. Transfers resume where they left off and are verified
+      against the remote manifest when they finish.</p>
+  </section>
+
+  <section class="page-intro" id="intro-tasks">
+    <h1>Tasks</h1>
+    <p>Every submitted download and its live progress. Cancel and retry are limited
+      to the task's creator and to admins.</p>
+  </section>
+
+  <section class="page-intro hidden" id="intro-watch">
+    <h1>Release watcher</h1>
+    <p>Poll a whitelist of Hub owners on a schedule and queue their new releases
+      automatically.</p>
+  </section>
+
+  <main>
+    <section class="panel panel-submit page hidden" id="page-submit">
+      <h2 class="section-title">Submit a download</h2>
+      <form id="submit-form">
+        <label for="urls">Repository URLs (one per line)</label>
+        <textarea id="urls" rows="5" placeholder="https://huggingface.co/hf-internal-testing/tiny-random-gpt2&#10;https://huggingface.co/datasets/hf-internal-testing/fixtures_image_utils"></textarea>
+        <div class="form-footer">
+          <div class="field-note">Canonical huggingface.co repository URLs only. Every
+            file in the repository is fetched; the task is recorded under your login.</div>
+          <button type="submit" class="btn-primary">Submit</button>
+        </div>
+        <div id="submit-result" class="result"></div>
+      </form>
+    </section>
+
+    <section class="panel panel-list page" id="page-tasks">
+      <h2 class="section-title">
+        Tasks
+        <span class="spacer"></span>
+        <button id="refresh" class="ghost" type="button">Refresh</button>
+      </h2>
+      <div class="table-scroll">
+        <table id="tasks">
+          <thead>
+            <tr>
+              <th>Repo</th>
+              <th>
+                <div class="th-label">Status</div>
+                <select id="status-filter" class="th-filter" aria-label="Filter by status">
+                  <option value="">All statuses</option>
+                  <option value="QUEUED">QUEUED</option>
+                  <option value="RESOLVING">RESOLVING</option>
+                  <option value="DOWNLOADING">DOWNLOADING</option>
+                  <option value="VERIFYING">VERIFYING</option>
+                  <option value="STALLED">STALLED</option>
+                  <option value="RETRYING">RETRYING</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="FAILED">FAILED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+              </th>
+              <th>Progress</th>
+              <th>Speed</th>
+              <th>ETA</th>
+              <th>Size</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="pager" class="pager hidden">
+        <span id="pager-total" class="pager-total"></span>
+        <div class="pager-controls">
+          <button id="pager-prev" type="button">Previous</button>
+          <span id="pager-info" class="pager-info"></span>
+          <button id="pager-next" type="button">Next</button>
+        </div>
+      </div>
+    </section>
+    <section class="panel panel-watch page hidden" id="page-watch">
+      <h2 class="section-title">
+        Release watcher
+        <span id="watch-state" class="watch-state"></span>
+        <span class="spacer"></span>
+        <button id="watch-reload" class="ghost" type="button">Reload</button>
+      </h2>
+      <p class="field-note watch-intro">
+        Everyone can read this configuration; only admins can change it.
+      </p>
+      <div id="watch-grid" class="watch-grid"></div>
+      <div class="watch-foot">
+        <div id="watch-meta" class="watch-meta"></div>
+        <button id="watch-save" class="btn-primary hidden" type="button">Save</button>
+      </div>
+      <div id="watch-result" class="result"></div>
+    </section>
+  </main>
+
+  <div id="access-modal" class="modal hidden">
+    <div class="access-box">
+      <div class="access-head">
+        <span class="access-title">Download access required</span>
+      </div>
+      <div id="access-body" class="access-body"></div>
+      <div class="access-token">
+        <label for="access-token-input">Hugging Face access token (used once, never stored)</label>
+        <input id="access-token-input" type="password" class="token-input"
+               placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" spellcheck="false" />
+        <p class="access-token-hint">Once you have been granted access to the gated
+          repository on huggingface.co, create an access token in your account settings
+          and paste it here to download under your own authorization.</p>
+        <div id="access-token-msg" class="access-token-msg"></div>
+      </div>
+      <div class="access-foot">
+        <button id="access-cancel" class="ghost" type="button">Cancel</button>
+        <button id="access-validate" class="btn-secondary" type="button">Verify token and download</button>
+        <button id="access-proceed" class="btn-primary hidden" type="button">Download anyway</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="log-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="log-title">Log</span>
+        <button id="log-close" class="ghost">Close</button>
+      </div>
+      <pre id="log-body"></pre>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=1"></script>
+</body>
+</html>

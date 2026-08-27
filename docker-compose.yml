@@ -1,0 +1,57 @@
+# hf2dir: web (API + UI) and worker share one image and the same volumes.
+#
+# STORAGE_ROOT_HOST is the host directory downloads land in; STORAGE_ROOT is
+# where it appears inside the container (and must match STORAGE_ROOT in .env).
+#
+# If that directory is a network mount (FUSE/NFS), bind its PARENT with rslave
+# propagation instead of the mount point itself: a bind of the mount point pins
+# the connection that existed when the container started, so after the host
+# remounts it the container keeps seeing the dead one until it is recreated.
+# Binding the parent lets the new mount propagate in. See the README.
+
+name: hf2dir
+
+services:
+  web:
+    build: .
+    image: hf2dir:latest
+    command: ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    env_file: .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - type: bind
+        source: ${STORAGE_ROOT_HOST:-./storage}
+        target: ${STORAGE_ROOT:-/storage}
+        bind:
+          propagation: rslave
+      - ./data:/data
+      - ./logs:/logs
+      - ./config:/config:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  worker:
+    build: .
+    image: hf2dir:latest
+    command: ["python", "-m", "app.worker.worker"]
+    env_file: .env
+    volumes:
+      - type: bind
+        source: ${STORAGE_ROOT_HOST:-./storage}
+        target: ${STORAGE_ROOT:-/storage}
+        bind:
+          propagation: rslave
+      - ./data:/data
+      - ./logs:/logs
+      - ./config:/config:ro
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+    depends_on:
+      - web
